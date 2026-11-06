@@ -77,6 +77,34 @@ function setup(opts: { names?: string[]; noLocks?: boolean; env?: (dirs: string[
 }
 
 describe('fonte do Codex: presença pelos locks', () => {
+  it('usa o nome do índice e acompanha renomeações sem alterar o rollout ou o personagem', () => {
+    const ctx = setup();
+    ctx.home.rollout(T, [R.meta(T), R.user(T, 't', 'u', 'primeiro prompt extenso')]);
+    ctx.home.lock(T, ctx.now() - 10_000);
+    const index = join(ctx.home.dir, 'session_index.jsonl');
+    writeFileSync(index, JSON.stringify({ id: T, thread_name: 'Nome real da conversa' }) + '\n');
+    ctx.source.boot();
+    expect(ctx.agent()?.title).toBe('Nome real da conversa');
+    const name = ctx.agent()?.name;
+    writeFileSync(index, JSON.stringify({ id: T, thread_name: 'Conversa renomeada no Codex' }) + '\n');
+    ctx.poll();
+    expect(ctx.agent()).toMatchObject({ title: 'Conversa renomeada no Codex', name });
+    rmSync(index);
+    ctx.poll();
+    expect(ctx.agent()?.title).toBe('primeiro prompt extenso');
+  });
+
+  it('mantém os nomes do índice separados por conta, mesmo com o mesmo thread id', () => {
+    const ctx = setup({ names: ['.codex', '.codex-outra'] });
+    for (const [i, home] of ctx.homes.entries()) {
+      home.rollout(T, [R.meta(T), R.user(T, 't', 'u', 'prompt')]);
+      home.lock(T, ctx.now() - 10_000);
+      writeFileSync(join(home.dir, 'session_index.jsonl'), JSON.stringify({ id: T, thread_name: `Conversa da conta ${i}` }) + '\n');
+    }
+    ctx.source.boot();
+    expect(ctx.agents().map(a => a.title).sort()).toEqual(['Conversa da conta 0', 'Conversa da conta 1']);
+  });
+
   it('lock + rollout: agente principal na sala do projeto, com título, modelo, branch, tokens e status', () => {
     const ctx = setup();
     const t0 = ctx.now();

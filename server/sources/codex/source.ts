@@ -10,6 +10,7 @@
 //   agente faz. Lock sem rollout = sessão aberta e ainda vazia: o Codex só cria o arquivo (e o hook SessionStart só
 //   dispara) no primeiro prompt, e o lock não diz a pasta. Sem o projeto não há sala: o principal só entra quando o
 //   rollout ou um hook disser o cwd (uma CLI recém-aberta aparece com a primeira mensagem);
+// - o título de session_index.jsonl (por conta) prevalece sobre o prompt e acompanha renomeações no polling;
 // - sem lock = fechada (com a mesma folga de 1,5 s do Claude Code). Lock velho de crash (o Codex só o limpa na
 //   próxima vez que abre): lock criado há mais de STALE_LOCK_MS, rollout parado há mais de STALE_LOCK_MS (ou sem
 //   rollout) e nenhum evento de hook = fechada. Uma escrita nova no rollout (ou um hook) reabre. Limite conhecido:
@@ -47,6 +48,7 @@ import {
   type RolloutMeta,
 } from './rollout';
 import { createCodexTerminalParser } from './terminal';
+import { CodexSessionTitles } from './titles';
 import { tr } from '../../../shared/i18n';
 
 /** Idade mínima do lock para valer como sessão aberta (os locks de manutenção duram menos). */
@@ -111,6 +113,7 @@ interface CodexAccount {
   /** Pasta para exibir (no Docker, a do host). */
   configDir: string;
   index: RolloutIndex;
+  titles: CodexSessionTitles;
   /** Locks vistos no último ciclo (null = sem a pasta de locks). */
   locks: Map<string, LockInfo> | null;
   /** Modo sem locks: rollouts modificados há pouco (thread → mtime), revistos a cada 10 s. */
@@ -213,7 +216,7 @@ export class CodexSource implements AgentSource, CodexLive {
         old.configDir = e.detected.configDir;
         return old;
       }
-      return { id: e.id, dir: e.dir, configDir: e.detected.configDir, index: new RolloutIndex(e.dir, this.now), locks: null, recent: new Map(), recentAt: -Infinity };
+      return { id: e.id, dir: e.dir, configDir: e.detected.configDir, index: new RolloutIndex(e.dir, this.now), titles: new CodexSessionTitles(e.dir), locks: null, recent: new Map(), recentAt: -Infinity };
     });
   }
 
@@ -299,6 +302,7 @@ export class CodexSource implements AgentSource, CodexLive {
     const now = (this.lastPollAt = this.now());
     const seen = new Set<string>();
     for (const acc of this.accs) {
+      acc.titles.refresh();
       const present = this.presentThreads(acc, now);
       for (const [threadId, via] of present) {
         const key = `${acc.id}:${threadId}`;
@@ -384,6 +388,8 @@ export class CodexSource implements AgentSource, CodexLive {
     this.pump(t, boot);
     this.reconcile(t, now, via);
     if (t.inOffice && t.kind === 'main') {
+      // Renomear no Codex altera o índice, mesmo quando o rollout não recebe nenhuma linha.
+      this.applySummary(t);
       this.quietCheck(t, now);
       this.opts.office.fillWorkingActivity(t.key);
     }
@@ -688,7 +694,8 @@ export class CodexSource implements AgentSource, CodexLive {
     if (!t.inOffice) return;
     const s = t.state;
     const summary: TranscriptSummary = { tasks: s.tasks, stats: { ...s.stats } };
-    if (s.title) summary.title = s.title;
+    const title = t.kind === 'main' ? t.acc.titles.get(t.threadId) ?? s.title : s.title;
+    if (title) summary.title = title;
     if (s.model) summary.model = s.model;
     const branch = s.gitBranch ?? t.meta?.gitBranch;
     if (branch) summary.gitBranch = branch;

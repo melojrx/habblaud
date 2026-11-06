@@ -337,6 +337,11 @@ do Codex levam `provider: 'codex'` (ausente = Claude Code). Ids: `<conta>:<threa
   plano por `token_count.rate_limits` (janela de 300 min = 5 h, 10080 = semana; `primary` nulo com
   `rate_limit_reached_type` = `noQuota`), empurrado com `accounts.setUsage`. Subagentes = threads com
   `source.subagent.thread_spawn.parent_thread_id`; threads internos (guardian, review, compact, memory) ficam de fora.
+- **Títulos** (`sources/codex/titles.ts`): lê `session_index.jsonl` de cada conta, somente leitura e com cache
+  por metadados do arquivo. A última linha válida de cada thread fornece `thread_name`, com máscara de segredos e
+  limite de 90 caracteres. O nome vale para sessões abertas e histórico; renomeações são percebidas pelo polling,
+  mesmo sem alteração do rollout. Sem nome válido no índice, usa o primeiro prompt. Não abre SQLite nem credenciais.
+  No Docker, só funciona quando o índice também estiver disponível no caminho da conta; sem ele, mantém o fallback.
 - **Terminal e histórico** (`sources/codex/terminal.ts`, `history.ts`): o parser do terminal é escolhido por agente
   (`SourceSet.parserFor`).
 - **Eventos dos hooks** (`POST /api/codex/events`, `codex/http.ts`; o hook é `mod/habblaud-codex/hook.mjs`): só com

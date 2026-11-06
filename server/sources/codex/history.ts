@@ -1,7 +1,8 @@
 // Histórico do terminal do Codex (o HistoryProvider 'codex', ver sources/source.ts): as conversas recentes de cada
 // conta do Codex (abertas ou já encerradas), listadas a partir dos rollouts em sessions/AAAA/MM/DD/ e
 // archived_sessions/ modificados nos últimos 7 dias. De cada arquivo lê só o começo (session_meta: projeto; e a
-// primeira instrução: o título) e o fim (última atividade), com cache enquanto o mtime e o tamanho não mudam.
+// primeira instrução: título alternativo) e o fim (última atividade), com cache enquanto o mtime e o tamanho não
+// mudam. O título de session_index.jsonl tem prioridade e é atualizado independentemente desse cache.
 // Subagentes e threads internos (guardian, revisão...) ficam de fora, como os subagentes do Claude Code.
 import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
@@ -14,6 +15,7 @@ import { encodeCwd } from '../watcher';
 import { parseRolloutName, rolloutDirs } from './files';
 import { createCodexState, isThreadId, metaFromLine, parseRolloutLine, type RolloutMeta } from './rollout';
 import { createCodexTerminalParser } from './terminal';
+import { CodexSessionTitles } from './titles';
 import { tr } from '../../../shared/i18n';
 
 /** Começo lido de cada rollout (o session_meta costuma caber; senão lê mais, até META_MAX). */
@@ -59,6 +61,7 @@ interface Candidate {
 export class CodexHistory implements HistoryProvider {
   readonly provider = 'codex' as const;
   private cache = new Map<string, { mtimeMs: number; size: number; summary: RolloutSummary }>();
+  private titles = new Map<string, CodexSessionTitles>();
   private readonly now: () => number;
   private readonly maxAgeMs: number;
   private readonly limit: number;
@@ -76,7 +79,15 @@ export class CodexHistory implements HistoryProvider {
   async list(): Promise<RecentSession[]> {
     const now = this.now();
     const all: Candidate[] = [];
-    for (const acc of this.opts.accounts()) all.push(...(await this.candidates(acc, now)));
+    const accounts = this.opts.accounts();
+    for (const acc of accounts) all.push(...(await this.candidates(acc, now)));
+    const titlesByAccount = new Map<string, CodexSessionTitles>();
+    for (const acc of accounts) {
+      let titles = this.titles.get(acc.dir);
+      if (!titles) this.titles.set(acc.dir, (titles = new CodexSessionTitles(acc.dir)));
+      titles.refresh();
+      titlesByAccount.set(acc.id, titles);
+    }
     all.sort((a, b) => b.mtimeMs - a.mtimeMs);
     const picked = all.slice(0, this.limit);
     const summaries = await mapLimit(picked, READ_CONCURRENCY, (c) => this.summaryOf(c));
@@ -101,7 +112,8 @@ export class CodexHistory implements HistoryProvider {
         open: !!agentId,
       };
       if (cwd) r.project = cwd;
-      if (s.title) r.title = s.title;
+      const title = titlesByAccount.get(c.account)?.get(c.threadId) ?? s.title;
+      if (title) r.title = title;
       if (s.firstAt !== undefined) r.firstAt = s.firstAt;
       if (agentId) r.agentId = agentId;
       out.push(r);

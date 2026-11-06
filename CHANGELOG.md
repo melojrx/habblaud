@@ -10,6 +10,12 @@ do meio (0.**3**.0).
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Codex: títulos reais das conversas no escritório e no histórico.** O nome de `session_index.jsonl` tem
+  prioridade sobre o primeiro prompt e acompanha renomeações mesmo sem atividade na conversa. Índice ausente ou
+  inválido mantém o primeiro prompt como alternativa. Os nomes dos personagens não mudam.
+
 ## [1.0.3] - 2026-10-16
 
 ### Corrigido
