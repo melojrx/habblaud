@@ -10,7 +10,7 @@
 //    `transcriptPath`, `modelName`, `lastUserInput`, `agentName`, `parentConversationId`, `toolCall`...);
 // 2. manda o evento, com textos cortados, para POST http://127.0.0.1:<porta>/api/antigravity/events (prazo curto), com
 //    a conta (`basename` da pasta de dados do Antigravity) e o caminho dela (`antigravityHome`);
-// 3. imprime `{}` no stdout (o contrato de hooks do Antigravity CLI espera um objeto JSON no stdout) e sai com 0.
+// 3. não escreve no stdout (observador puro: imprimir `{}` sem `decision` faz o Antigravity Desktop negar PreToolUse) e sai com 0.
 import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -168,7 +168,7 @@ export async function main() {
   setTimeout(() => process.exit(0), 10_000).unref();
   const out = await run();
   const finish = () => setTimeout(() => process.exit(0), 1_000).unref();
-  process.stdout.write(`${JSON.stringify(out ?? {})}\n`, finish);
+  // observador puro: sem stdout para não interferir no decision do PreToolUse
 }
 
 function isMain() {
