@@ -244,4 +244,63 @@ describe('Antigravity CLI — contas, transcript, terminal, histórico e fonte',
       open: true,
     });
   });
+
+  it('descobre ~/.gemini/antigravity (Desktop) junto da CLI e aceita sessão do Desktop sem workspace ativo', () => {
+    const home = makeTempDir();
+    const cliDir = join(home, '.gemini', 'antigravity-cli');
+    const deskDir = join(home, '.gemini', 'antigravity');
+    mkdirSync(join(cliDir, 'brain'), { recursive: true });
+    mkdirSync(join(deskDir, 'conversations'), { recursive: true });
+    mkdirSync(join(deskDir, 'annotations'), { recursive: true });
+    const logDir = join(deskDir, 'brain', CONV_MAIN, '.system_generated', 'logs');
+    mkdirSync(logDir, { recursive: true });
+
+    const found = discoverAntigravityDirs({ HOME: home }, home);
+    expect(found).toEqual([cliDir, deskDir]);
+
+    const accs = detectAntigravityAccounts(found, { home, env: { HOME: home } });
+    expect(accs.map((a) => ({ id: a.id, name: a.name }))).toEqual([
+      { id: 'antigravity-cli', name: 'Antigravity CLI' },
+      { id: 'antigravity', name: 'Antigravity Desktop' },
+    ]);
+
+    writeFileSync(join(deskDir, 'conversations', `${CONV_MAIN}.db-wal`), '');
+    writeFileSync(join(deskDir, 'annotations', `${CONV_MAIN}.pbtxt`), 'title:"Chat solto no Desktop"');
+    writeFileSync(
+      join(logDir, 'transcript.jsonl'),
+      `${JSON.stringify({
+        step_index: 0,
+        source: 'USER_EXPLICIT',
+        type: 'USER_INPUT',
+        status: 'DONE',
+        created_at: '2026-11-21T12:00:00Z',
+        content: '<USER_REQUEST>\nOi Desktop\n</USER_REQUEST>',
+      })}\n`,
+    );
+
+    const accounts = new AccountsService({ dirs: [], home, env: { HOME: home }, onChange: () => {} });
+    const office = new Office({
+      names: new NameStore(join(home, 'names.json')),
+      version: '1.0.3',
+      startedAt: 1_794_884_490_000,
+      accounts: (s) => accounts.list(s),
+      sources: () => src.sources(),
+      accountName: (id) => accounts.find(id)?.detected.name,
+      terminal: true,
+      permissions: () => new Map(),
+      ptys: () => ({ status: { enabled: false }, list: [] }),
+    });
+    const src = new AntigravitySource({ accounts, office, dirs: [deskDir], home, watch: false });
+    src.boot();
+
+    const snap = office.commit().snapshot;
+    expect(snap.agents).toHaveLength(1);
+    expect(snap.agents[0]).toMatchObject({
+      id: `antigravity:${CONV_MAIN}`,
+      provider: 'antigravity',
+      account: 'antigravity',
+      roomId: deskDir,
+      title: 'Chat solto no Desktop',
+    });
+  });
 });

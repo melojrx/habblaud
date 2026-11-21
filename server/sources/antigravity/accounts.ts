@@ -61,7 +61,7 @@ export function discoverAntigravityDirs(env: NodeJS.ProcessEnv = process.env, ho
   const main = defaultAntigravityHome(env, home);
   if (isAntigravityDir(main)) found.push(main);
   for (const [parent, prefix] of [
-    [join(home, '.gemini'), 'antigravity-cli'],
+    [join(home, '.gemini'), 'antigravity'],
     [home, '.antigravity-cli'],
   ] as const) {
     try {
@@ -106,9 +106,19 @@ export interface AntigravityDetectOptions {
   taken?: { shorts?: Iterable<string>; colors?: Iterable<string> };
 }
 
+/** Nome padrão amigável quando há mais de uma pasta do Antigravity (ex.: Desktop + CLI). */
+function defaultAccountName(dir: string, short: string, total: number): string {
+  if (total <= 1) return 'Antigravity';
+  const base = basename(dir).toLowerCase();
+  if (base === 'antigravity') return 'Antigravity Desktop';
+  if (base === 'antigravity-cli') return 'Antigravity CLI';
+  if (base === 'antigravity-ide') return 'Antigravity IDE';
+  return `Antigravity ${short}`;
+}
+
 /**
- * Uma conta por pasta do Antigravity CLI, NA MESMA ORDEM de `dirs`. `configDir` é o caminho para exibição (no Docker,
- * o do host, vindo de HABBLAUD_ACCOUNTS).
+ * Uma conta por pasta do Antigravity (CLI, Desktop ou IDE), NA MESMA ORDEM de `dirs`. `configDir` é o caminho para
+ * exibição (no Docker, o do host, vindo de HABBLAUD_ACCOUNTS).
  */
 export function detectAntigravityAccounts(dirs: string[], opts: AntigravityDetectOptions = {}): DetectedAccount[] {
   const env = opts.env ?? process.env;
@@ -139,7 +149,7 @@ export function detectAntigravityAccounts(dirs: string[], opts: AntigravityDetec
       provider: 'antigravity',
       configDir: str(p.ov?.configDir) ?? p.dir,
       short,
-      name: str(p.ov?.name) ?? (dirs.length > 1 ? `Antigravity ${short}` : 'Antigravity'),
+      name: str(p.ov?.name) ?? defaultAccountName(p.dir, short, dirs.length),
       color,
     };
     const plan = str(p.ov?.plan);

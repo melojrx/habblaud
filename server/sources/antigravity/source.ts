@@ -417,7 +417,12 @@ export class AntigravitySource implements AgentSource, AntigravityLive {
   }
 
   private cwdOf(t: ConversationTracker): string | undefined {
-    return t.summary?.cwd ?? t.hookCwd ?? t.headCwd;
+    const explicit = t.summary?.cwd ?? t.hookCwd ?? t.headCwd;
+    if (explicit) return explicit;
+    // Conversas no Antigravity Desktop abertas sem workspace ativo chegam sem cwd; quando já têm conteúdo
+    // (transcript, hook recente ou título de anotação), usam a pasta da conta como sala padrão.
+    if (t.transcriptPath || t.lastHookAt !== undefined || t.summary?.title) return t.acc.configDir;
+    return undefined;
   }
 
   private titleOf(t: ConversationTracker): string | undefined {
