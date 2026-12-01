@@ -16,6 +16,11 @@ do meio (0.**3**.0).
   `~/.gemini/antigravity-cli` (ou `HABBLAUD_ANTIGRAVITY_DIRS`) e acompanha as sessões abertas, subagentes, ferramentas,
   tarefas em segundo plano, terminal ao vivo, histórico de sessões, entregas e limites de uso de 5 h e semanal
   (`npm run usage:install` ou `npm run antigravity:install`), além de suportar hooks em tempo real.
+- **Agentes do OpenBot na sala do canal.** O [OpenBot](https://openbot.run) roda cada agente na pasta própria, então
+  cada agente virava uma sala com o id dele. Agora o Habblaud lê, somente leitura, os canais do OpenBot e põe o agente
+  na sala do canal em que trabalha: a pasta anexada ao canal (a mesma sala do Claude Code ou do Codex aberto no
+  repositório) com o nome do canal. Vale para o canal que o agente lidera ou, sem liderar, para o único canal de que é
+  membro. `HABBLAUD_OPENBOT=0` desliga e `HABBLAUD_OPENBOT_DB` troca o caminho do banco.
 
 ### Corrigido
 
