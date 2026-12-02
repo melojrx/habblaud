@@ -58,9 +58,9 @@ export interface OfficeDeps {
   roomAlias?: (path: string) => string | undefined;
   /**
    * Pasta da sala para a pasta de trabalho de uma sessão, quando ela pertence a outra sala (ex.: o agente do OpenBot
-   * vai para a sala do canal, model/openbot-rooms.ts). Ausente ou undefined = a sala é a própria pasta.
+   * vai para a sala da conversa pelo id da sessão, model/openbot-rooms.ts). Ausente ou undefined = a sala é a própria pasta.
    */
-  roomRedirect?: (cwd: string) => string | undefined;
+  roomRedirect?: (cwd: string, sessionId: string) => string | undefined;
   version: string;
   /** Build do cliente servido (ver OfficeSnapshot.meta.build); ausente no modo dev e nos testes. */
   build?: () => string | undefined;
@@ -130,6 +130,8 @@ interface AgentRecord {
   removeAt?: number;
   /** Início do turno atual (para "Concluiu em X"). */
   turnStart?: number;
+  /** Pasta de trabalho e hora em que o agente principal foi posto na sala (rerouteRecent). */
+  placed?: { cwd: string; at: number };
   /** Atividade "Concluiu" sintetizada pela mudança de status (substituída pela do transcript, se vier). */
   synthDone?: { id: string; at: number };
   /** Atividade "Precisa de você" sintetizada; ao sair da espera, a atividade anterior volta a ser a atual. */
@@ -327,7 +329,7 @@ export class Office {
       this.setStatus(p.id, p.status, p.waitingFor);
       return;
     }
-    const roomId = normalizeCwd(this.deps.roomRedirect?.(p.cwd) ?? p.cwd);
+    const roomId = normalizeCwd(this.deps.roomRedirect?.(p.cwd, p.sessionId) ?? p.cwd);
     this.ensureRoom(roomId, now);
     const chosen = this.roomCharacter(roomId, p.id, p.sessionId);
     // A mesma sessão retomada noutro processo (ex.: "Assumir aqui") mantém o nome, mesmo com o processo antigo
@@ -357,11 +359,48 @@ export class Office {
       if (chosen.parts) info.parts = { ...chosen.parts };
     }
     if (p.status === 'waiting') info.waitingFor = p.waitingFor ?? tr('responder no terminal');
-    const rec: AgentRecord = { info, history: [] };
+    const rec: AgentRecord = { info, history: [], placed: { cwd: p.cwd, at: now } };
     if (p.status === 'working') rec.turnStart = now;
     this.agents.set(p.id, rec);
     const acc = this.deps.accountName(p.account);
     this.notice('arrive', p.id, 'info', tr('👋 {0} chegou em {1}{2}', [info.name, this.roomName(roomId), acc ? ` (${acc})` : '']), roomId);
+    this.markDirty();
+  }
+
+  /**
+   * Reavalia a sala dos agentes principais que chegaram há pouco (`windowMs`): a sessão pode aparecer antes de o
+   * OpenBot gravar a conversa dela, e então cai na sala de reserva. Quem já está há mais tempo fica onde está.
+   * Subagentes acompanham o principal; salas que ficam vazias somem.
+   */
+  rerouteRecent(windowMs = 60_000): void {
+    const now = this.now();
+    let moved = false;
+    for (const rec of this.agents.values()) {
+      const { info, placed } = rec;
+      if (info.kind !== 'main' || !placed || rec.removeAt !== undefined || now - placed.at > windowMs) continue;
+      const target = normalizeCwd(this.deps.roomRedirect?.(placed.cwd, info.sessionId) ?? placed.cwd);
+      if (target === info.roomId) continue;
+      this.ensureRoom(target, now);
+      // O personagem escolhido para a sala de reserva não vale na sala nova.
+      const chosen = this.roomCharacter(target, info.id, info.sessionId);
+      if (chosen) {
+        info.name = chosen.name;
+        info.look = chosen.look;
+        info.custom = true;
+        if (chosen.parts) info.parts = { ...chosen.parts };
+        else delete info.parts;
+      } else {
+        delete info.custom;
+        delete info.parts;
+      }
+      info.roomId = target;
+      for (const sub of this.agents.values()) if (sub.info.parentId === info.id) sub.info.roomId = target;
+      moved = true;
+    }
+    if (!moved) return;
+    const occupied = new Set([...this.agents.values()].map((r) => r.info.roomId));
+    for (const id of [...this.rooms.keys()]) if (!occupied.has(id)) this.rooms.delete(id);
+    this.recomputeRoomNames();
     this.markDirty();
   }
 
