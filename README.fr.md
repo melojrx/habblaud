@@ -766,7 +766,7 @@ Tout fonctionne sans rien configurer. Si vous avez besoin d'ajuster quelque chos
 | `HABBLAUD_CODEX` | activé | `0` désactive Codex dans le bureau. |
 | `HABBLAUD_CODEX_DIRS` | détection automatique | Dossiers de Codex, séparés par des virgules (à la place de `~/.codex*` et `CODEX_HOME`). |
 | `HABBLAUD_CODEX_BIN` | `codex` du PATH (sous Windows, `codex.exe`) | Le binaire de Codex qui remet les messages (`codex queue`), en mode Node ou dans `npm run codex:bridge`. |
-| `HABBLAUD_OPENBOT` | activé | `0` désactive les salles par canal d'OpenBot (chaque agent d'OpenBot va dans la salle du canal qu'il dirige ou de son seul canal). |
+| `HABBLAUD_OPENBOT` | activé | `0` désactive les salles d'OpenBot par conversation (la conversation d'un canal va dans la salle du canal ; la conversation directe, dans le canal que l'agent dirige ou dans sa propre salle, au nom de l'agent). |
 | `HABBLAUD_OPENBOT_DB` | `openbot.db` dans le dossier de données d'OpenBot (`~/.config/OpenBot` sous Linux) | La base d'OpenBot, en lecture seule. Nécessite Node 22.13 ou plus récent. |
 | `HABBLAUD_UPDATE_CHECK` | activé | `0` désactive la vérification de nouvelle version (une requête aux releases du dépôt sur GitHub toutes les 6 h). |
 | `HABBLAUD_LANG` | langue du système (sauf l'anglais), sinon `pt-BR` | Langue des textes générés par le serveur (activités, alertes, journaux) : `pt-BR`, `en`, `es` ou `fr`. L'interface suit le navigateur ou le choix fait dans Réglages › Langue. Voir [Langues](#langues). |

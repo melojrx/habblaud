@@ -822,4 +822,69 @@ describe('Office: sala redirecionada (canais do OpenBot)', () => {
     office.refreshRoomNames();
     expect(office.commit().snapshot.rooms[0].name).toBe('Abratens (OpenBot)');
   });
+
+  it('rerouteRecent leva para a sala certa a sessão recente posta na reserva, com os subagentes', () => {
+    let t = 1_000;
+    const room: Record<string, string> = {};
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 0,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      roomRedirect: (_cwd, sessionId) => room[sessionId] ?? '/p/homelab',
+      now: () => t,
+    });
+    office.addMain({ id: 'x:old', account: 'x', sessionId: 'old', cwd: '/h/OpenBot/Agents/a1', role: 'Agente principal', startedAt: t, status: 'working' });
+    t += 120_000;
+    office.addMain({ id: 'x:1', account: 'x', sessionId: 's1', cwd: '/h/OpenBot/Agents/a1', role: 'Agente principal', startedAt: t, status: 'working' });
+    office.addSub({ id: 'x:1:sub', parentId: 'x:1', sessionId: 's1', role: 'worker', background: false, startedAt: t });
+    expect(office.get('x:1')!.roomId).toBe('/p/homelab');
+    room.s1 = '/h/OpenBot/Agents/a1';
+    room.old = '/p/outra';
+    t += 5_000;
+    office.rerouteRecent();
+    expect(office.get('x:1')!.roomId).toBe('/h/OpenBot/Agents/a1');
+    expect(office.get('x:1:sub')!.roomId).toBe('/h/OpenBot/Agents/a1');
+    // Sessão antiga (fora da janela) não muda de sala.
+    expect(office.get('x:old')!.roomId).toBe('/p/homelab');
+    expect(office.commit().snapshot.rooms.map((r) => r.id).sort()).toEqual(['/h/OpenBot/Agents/a1', '/p/homelab']);
+  });
+
+  it('rerouteRecent apaga a sala que ficou vazia', () => {
+    let t = 1_000;
+    const room: Record<string, string> = {};
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 0,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      roomRedirect: (_cwd, sessionId) => room[sessionId] ?? '/p/homelab',
+      now: () => t,
+    });
+    office.addMain({ id: 'x:1', account: 'x', sessionId: 's1', cwd: '/h/OpenBot/Agents/a1', role: 'Agente principal', startedAt: t, status: 'working' });
+    room.s1 = '/h/OpenBot/Agents/a1';
+    office.rerouteRecent();
+    expect(office.commit().snapshot.rooms.map((r) => r.id)).toEqual(['/h/OpenBot/Agents/a1']);
+  });
+
+  it('a sala é decidida pela sessão, não só pela pasta', () => {
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 0,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      roomRedirect: (_cwd, sessionId) => (sessionId === 's1' ? '/p/abratens' : undefined),
+      now: () => 1,
+    });
+    office.addMain({ id: 'x:1', account: 'x', sessionId: 's1', cwd: '/h/OpenBot/Agents/a1', role: 'Agente principal', startedAt: 1, status: 'working' });
+    office.addMain({ id: 'x:3', account: 'x', sessionId: 's3', cwd: '/h/OpenBot/Agents/a1', role: 'Agente principal', startedAt: 1, status: 'working' });
+    expect(office.get('x:1')!.roomId).toBe('/p/abratens');
+    expect(office.get('x:3')!.roomId).toBe('/h/OpenBot/Agents/a1');
+  });
 });

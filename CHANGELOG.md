@@ -19,8 +19,12 @@ do meio (0.**3**.0).
 - **Agentes do OpenBot na sala do canal.** O [OpenBot](https://openbot.run) roda cada agente na pasta própria, então
   cada agente virava uma sala com o id dele. Agora o Habblaud lê, somente leitura, os canais do OpenBot e põe o agente
   na sala do canal em que trabalha: a pasta anexada ao canal (a mesma sala do Claude Code ou do Codex aberto no
-  repositório) com o nome do canal. Vale para o canal que o agente lidera ou, sem liderar, para o único canal de que é
-  membro. `HABBLAUD_OPENBOT=0` desliga e `HABBLAUD_OPENBOT_DB` troca o caminho do banco.
+  repositório) com o nome do canal. `HABBLAUD_OPENBOT=0` desliga e `HABBLAUD_OPENBOT_DB` troca o caminho do banco.
+- **Sala do OpenBot por conversa.** A sala segue a conversa, não o agente: cada sessão (Antigravity, Codex ou Claude)
+  é ligada à conversa do OpenBot pelo banco. Conversa de canal vai para a sala do canal; conversa direta vai para a
+  sala do canal que o agente lidera ou, sem liderar, para a sala própria dele, com o nome do agente. Assim um
+  especialista chamado num canal aparece naquele canal, e um coordenador transversal fica na sala dele quando
+  conversa direto. Sessão fora do banco usa a regra anterior (canal que lidera ou único canal de que é membro).
 
 ### Corrigido
 
